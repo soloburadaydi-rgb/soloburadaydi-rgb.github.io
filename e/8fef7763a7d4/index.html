@@ -5,38 +5,52 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#101418">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>EBO</title>
 <style>
-  :root { color-scheme: dark; --bg:#101418; --fg:#eef2f4; --soluk:#8b98a1; --vurgu:#f2a33a; --kirmizi:#e5534b; --yesil:#3fb27f; }
+  :root { color-scheme: dark; --bg:#101418; --fg:#eef2f4; --soluk:#8b98a1; --vurgu:#f2a33a; --kirmizi:#e5534b; }
   * { box-sizing: border-box; }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--fg);
     font: 17px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { min-height:100%; display:flex; flex-direction:column; gap:18px;
-    padding: max(20px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom)); }
-  h1 { margin:0; font-size:22px; letter-spacing:.01em; }
-  #durum { color:var(--soluk); min-height:1.45em; }
-  #dugme { margin:auto; width:min(62vw,260px); aspect-ratio:1; border-radius:50%; border:0;
-    background:var(--vurgu); color:#101418; font-size:22px; font-weight:700;
-    box-shadow: 0 10px 30px rgba(242,163,58,.25); touch-action:manipulation; cursor:pointer;
-    transition: transform .15s ease-out, background-color .2s ease-out; }
+  main { min-height:100%; display:flex; flex-direction:column; gap:14px;
+    padding: max(18px, env(safe-area-inset-top)) 18px max(20px, env(safe-area-inset-bottom)); }
+  header { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  h1 { margin:0; font-size:22px; }
+  select { background:#161c22; color:var(--fg); border:1px solid #33404a; border-radius:8px; padding:6px 8px; font-size:15px; }
+  #durum { color:var(--soluk); min-height:1.45em; margin:0; }
+  #dugme { margin:6px auto; width:min(56vw,230px); aspect-ratio:1; border-radius:50%; border:0;
+    background:var(--vurgu); color:#101418; font-size:21px; font-weight:700; touch-action:manipulation; cursor:pointer;
+    box-shadow: 0 10px 30px rgba(242,163,58,.25); transition: transform .15s ease-out, background-color .2s ease-out; }
   #dugme:active { transform: scale(.97); }
-  #dugme.acik { background:var(--kirmizi); color:#fff; box-shadow:0 10px 30px rgba(229,83,75,.3); }
-  #dugme:focus-visible { outline:3px solid #fff; outline-offset:4px; }
-  #kayit { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px;
-    max-height:34vh; overflow:auto; overscroll-behavior:contain; }
+  #dugme.dinliyor { background:var(--kirmizi); color:#fff; box-shadow:0 10px 30px rgba(229,83,75,.3); }
+  #dugme.dusunuyor { background:#3a4a57; color:#fff; }
+  #dugme:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline:3px solid #fff; outline-offset:3px; }
+  label.anahtar { display:flex; align-items:center; gap:8px; color:var(--soluk); font-size:15px; justify-content:center; }
+  #kayit { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; flex:1;
+    max-height:38vh; overflow:auto; overscroll-behavior:contain; }
   #kayit li { padding:8px 12px; border-radius:12px; background:#1a2027; overflow-wrap:anywhere; }
   #kayit li.ebo { background:#24303a; }
   #kayit li.sistem { background:transparent; color:var(--soluk); font-size:14px; padding:2px 4px; }
   form { display:flex; gap:8px; }
-  input { flex:1; min-width:0; padding:12px; border-radius:10px; border:1px solid #33404a; background:#161c22; color:var(--fg); font-size:16px; }
+  input[type=text], input[type=password] { flex:1; min-width:0; padding:12px; border-radius:10px; border:1px solid #33404a; background:#161c22; color:var(--fg); font-size:16px; }
   form button { padding:12px 16px; border-radius:10px; border:0; background:var(--vurgu); color:#101418; font-weight:700; }
+  .hizli { display:flex; flex-wrap:wrap; gap:8px; }
+  .hizli button { padding:8px 12px; border-radius:999px; border:1px solid #33404a; background:#161c22; color:var(--fg); font-size:15px; touch-action:manipulation; }
   .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
   @media (prefers-reduced-motion: reduce) { #dugme { transition:none; } }
 </style>
 </head>
 <body>
 <main>
-  <h1>EBO · Gemini</h1>
+  <header>
+    <h1>EBO · Gemini</h1>
+    <select id="dil" aria-label="Konuşma dili">
+      <option value="tr-TR">Türkçe</option>
+      <option value="en-GB">English</option>
+      <option value="fr-FR">Français</option>
+      <option value="ar-SA">العربية</option>
+    </select>
+  </header>
   <p id="durum" aria-live="polite">Hazır.</p>
 
   <form id="pinForm" hidden>
@@ -45,167 +59,107 @@
     <button type="submit">Kaydet</button>
   </form>
 
-  <button id="dugme" type="button" aria-pressed="false">Konuş</button>
+  <button id="dugme" type="button">Konuş</button>
+  <label class="anahtar"><input id="surekli" type="checkbox"> Sürekli sohbet (cevaptan sonra yine dinle)</label>
+
+  <div class="hizli" aria-label="Hızlı komutlar">
+    <button type="button" data-k="Beni takip et">Takip et</button>
+    <button type="button" data-k="Dur">Dur</button>
+    <button type="button" data-k="Dans et">Dans</button>
+    <button type="button" data-k="Pilin kaç?">Pil</button>
+    <button type="button" data-k="Şarja git">Şarja git</button>
+    <button type="button" data-k="Sabah brifingini ver">Brifing</button>
+  </div>
+
   <ul id="kayit" aria-live="polite"></ul>
+
+  <form id="yaziForm">
+    <label for="yazi" class="sr">Yazarak sor</label>
+    <input id="yazi" name="yazi" type="text" autocomplete="off" placeholder="Ya da yaz…">
+    <button type="submit">Gönder</button>
+  </form>
 </main>
 
-<script type="module">
-import { GoogleGenAI, Modality } from "https://cdn.jsdelivr.net/npm/@google/genai@latest/+esm";
+<script>
+(() => {
+  const SUNUCU = "https://oibedwcwhmwezyazezqo.supabase.co/functions/v1/ebo-gemini/";
+  const $ = (s) => document.querySelector(s);
+  const durum = (t) => { $("#durum").textContent = t; };
+  const yaz = (t, sinif = "") => {
+    const li = document.createElement("li"); li.textContent = t; if (sinif) li.className = sinif;
+    $("#kayit").append(li); li.scrollIntoView({ block: "end" });
+  };
 
-const SUNUCU = "https://oibedwcwhmwezyazezqo.supabase.co/functions/v1/ebo-gemini/";
-const $ = (s) => document.querySelector(s);
-const durum = (t) => { $("#durum").textContent = t; };
-const yaz = (t, sinif = "") => {
-  const li = document.createElement("li"); li.textContent = t; if (sinif) li.className = sinif;
-  $("#kayit").append(li); li.scrollIntoView({ block: "end" });
-};
+  let PIN = "";
+  try { PIN = localStorage.getItem("ebo_pin") || ""; } catch {}
+  if (!PIN) $("#pinForm").hidden = false;
+  $("#pinForm").addEventListener("submit", (e) => {
+    e.preventDefault(); PIN = $("#pin").value.trim();
+    try { localStorage.setItem("ebo_pin", PIN); } catch {}
+    $("#pinForm").hidden = true; durum("Kod kaydedildi. Konuş'a bas.");
+  });
+  try { const d = localStorage.getItem("ebo_dil"); if (d) $("#dil").value = d; } catch {}
+  $("#dil").addEventListener("change", () => { try { localStorage.setItem("ebo_dil", $("#dil").value); } catch {} });
 
-let PIN = "";
-try { PIN = localStorage.getItem("ebo_pin") || ""; } catch {}
-if (!PIN) $("#pinForm").hidden = false;
-$("#pinForm").addEventListener("submit", (e) => {
-  e.preventDefault(); PIN = $("#pin").value.trim();
-  try { localStorage.setItem("ebo_pin", PIN); } catch {}
-  $("#pinForm").hidden = true; durum("Kod kaydedildi. Konuş'a bas.");
-});
+  const gecmis = [];
+  let mesgul = false;
 
-async function sunucu(islem, govde) {
-  const r = await fetch(SUNUCU + encodeURIComponent(PIN) + "/" + islem, {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(govde || {}) });
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.hata || ("HTTP " + r.status));
-  return d;
-}
-const robot = (name, args) => sunucu("arac", { name, args }).then((d) => d.sonuc);
-
-// Kisilik, hafiza ve kurallar sunucudan gelir (bu herkese acik sayfada kisisel bilgi tutulmaz).
-
-const ARACLAR = [{ googleSearch: {} }, { functionDeclarations: [
-  { name: "robot_move", description: "Robotu hareket ettir. moveId: 1 ileri (targetDistance metre, en fazla 5), 2 geri (metre), 3 sola dön (derece), 4 sağa dön (derece), 5 dur, 7 sekiz çiz, 8 daire, 10 yılan gibi dolaş, 11 zikzak, 12 kendi etrafında dön, 14 serbest dolaş, 15 sallan.",
-    parameters: { type: "OBJECT", properties: { moveId: { type: "INTEGER" }, targetDistance: { type: "NUMBER" }, playTime: { type: "INTEGER" } }, required: ["moveId"] } },
-  { name: "robot_follow", description: "Kişiyi (trackTarget 4) ya da evcil hayvanı (3) takip et. mode 0 takip, 1 kadrajda kilitle.",
-    parameters: { type: "OBJECT", properties: { trackTarget: { type: "INTEGER" }, mode: { type: "INTEGER" } } } },
-  { name: "robot_go_home", description: "Şarj istasyonuna dön. startUp false ise dönüşü iptal eder.", parameters: { type: "OBJECT", properties: { startUp: { type: "BOOLEAN" } } } },
-  { name: "robot_take_photo", description: "Robotun kamerasıyla fotoğraf çek (uygulamaya kaydedilir).", parameters: { type: "OBJECT", properties: {} } },
-  { name: "robot_record_video", description: "Robotla kısa video kaydet.", parameters: { type: "OBJECT", properties: { seconds: { type: "INTEGER" } } } },
-  { name: "robot_set_volume", description: "Hoparlör sesi. action: up, down ya da set; set için level 0-100.", parameters: { type: "OBJECT", properties: { action: { type: "STRING" }, level: { type: "INTEGER" } } } },
-  { name: "robot_status", description: "Pil, şarj, görev, algılanan kişi ve hayvan sayısı.", parameters: { type: "OBJECT", properties: {} } },
-  { name: "robot_stop_patrol", description: "Devriye ya da navigasyonu hemen durdur.", parameters: { type: "OBJECT", properties: {} } },
-  { name: "robot_list_locations", description: "Haritadaki oda ve noktaların listesi.", parameters: { type: "OBJECT", properties: {} } },
-  { name: "robot_navigate", description: "Haritadaki bir odaya git (önce robot_list_locations).", parameters: { type: "OBJECT", properties: { locationName: { type: "STRING" } }, required: ["locationName"] } },
-  { name: "hafiza_yaz", description: "Solo 'bunu hatırla' deyince kısa bir not kaydet.", parameters: { type: "OBJECT", properties: { metin: { type: "STRING" } }, required: ["metin"] } },
-  { name: "hafiza_oku", description: "Kayıtlı hafıza notlarını getir.", parameters: { type: "OBJECT", properties: {} } },
-]}];
-
-let oturum = null, ses = null, kaynak = null, isleyici = null, akis = null, kapaniyor = false, deneme = 0;
-let susturBitis = 0, metin = "";
-
-function pcm16(f32, oran) {
-  const adim = oran / 16000, n = Math.floor(f32.length / adim), out = new Int16Array(n);
-  for (let i = 0; i < n; i++) { const s = Math.max(-1, Math.min(1, f32[Math.floor(i * adim)])); out[i] = s < 0 ? s * 0x8000 : s * 0x7fff; }
-  let b = ""; const u8 = new Uint8Array(out.buffer);
-  for (let i = 0; i < u8.length; i += 0x8000) b += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
-  return btoa(b);
-}
-
-function dil(t) {
-  if (/[\u0600-\u06FF]/.test(t)) return "ar";
-  if (/[ğüşıöçĞÜŞİÖÇ]/.test(t) || /\b(ve|bir|bu|ne|için|değil|evet|hayır|tamam|şimdi)\b/i.test(t)) return "tr";
-  if (/[àâæçéèêëîïôœùûÿ]/i.test(t) || /\b(je|tu|vous|est|les|bonjour|merci|oui)\b/i.test(t)) return "fr";
-  if (/[ñ¿¡]/.test(t) || /\b(hola|gracias|usted)\b/i.test(t)) return "es";
-  if (/[äöüß]/i.test(t)) return "de";
-  if (/^[\x00-\x7F]+$/.test(t)) return "en";
-  return "tr";
-}
-let kuyruk = Promise.resolve();
-function konusSirala(t) { kuyruk = kuyruk.then(() => konus(t)); }
-async function konus(t) {
-  if (!t) return;
-  yaz(t, "ebo");
-  susturBitis = Date.now() + 1200 + t.length * 80;
-  try { await robot("robot_speak", { text: t.slice(0, 400), lang: dil(t) }); }
-  catch (e) { yaz("Robota söyletilemedi: " + e.message, "sistem"); }
-  susturBitis = Date.now() + 1500 + t.length * 90;
-}
-
-async function aracCagri(calls) {
-  const yanitlar = [];
-  for (const c of calls) {
-    let sonuc;
-    try { sonuc = await robot(c.name, c.args || {}); yaz("→ " + c.name, "sistem"); }
-    catch (e) { sonuc = "HATA: " + e.message; }
-    yanitlar.push({ id: c.id, name: c.name, response: { result: String(sonuc).slice(0, 500) } });
+  function dugmeDurum(s) {
+    const b = $("#dugme"); b.classList.remove("dinliyor", "dusunuyor"); if (s) b.classList.add(s);
+    b.textContent = s === "dinliyor" ? "Dinliyorum…" : s === "dusunuyor" ? "…" : "Konuş";
   }
-  oturum?.sendToolResponse({ functionResponses: yanitlar });
-}
 
-function mesaj(m) {
-  if (m.toolCall?.functionCalls?.length) aracCagri(m.toolCall.functionCalls);
-  const sc = m.serverContent;
-  if (!sc) return;
-  if (sc.inputTranscription?.text) yaz("Sen: " + sc.inputTranscription.text.trim());
-  if (sc.outputTranscription?.text) {
-    metin += sc.outputTranscription.text;
-    const m = metin.match(/^([\s\S]*?[.!?…])\s+([\s\S]*)$/);
-    if (m && m[1].trim().length > 2) { konusSirala(m[1].trim()); metin = m[2]; }
+  async function sor(metin) {
+    if (!PIN) { $("#pinForm").hidden = false; durum("Önce erişim kodunu gir."); return; }
+    if (mesgul || !metin.trim()) return;
+    mesgul = true; dugmeDurum("dusunuyor"); durum("Düşünüyor…");
+    yaz("Sen: " + metin);
+    gecmis.push({ rol: "user", metin });
+    try {
+      const r = await fetch(SUNUCU + encodeURIComponent(PIN) + "/sor", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ gecmis: gecmis.slice(-12), sesli: true }) });
+      const d = await r.json().catch(() => ({}));
+      if (r.status === 404) { try { localStorage.removeItem("ebo_pin"); } catch {} PIN = ""; $("#pinForm").hidden = false; throw new Error("Erişim kodu yanlış."); }
+      if (!r.ok) throw new Error(/429/.test(d.detay || "") ? "Gemini kotası doldu, biraz sonra dene." : (d.hata || "HTTP " + r.status));
+      if (d.araclar && d.araclar.length) yaz("→ " + d.araclar.join(", "), "sistem");
+      yaz(d.cevap || "(cevap yok)", "ebo");
+      gecmis.push({ rol: "model", metin: d.cevap || "" });
+      durum("Hazır. (" + Math.round((d.ms || 0) / 100) / 10 + " sn)");
+    } catch (e) {
+      gecmis.pop(); durum(e.message || "Hata."); yaz("Hata: " + (e.message || e), "sistem");
+    } finally {
+      mesgul = false; dugmeDurum("");
+      if ($("#surekli").checked && tanima) setTimeout(dinle, 2500);
+    }
   }
-  if ((sc.turnComplete || sc.interrupted) && metin.trim()) { const t = metin.trim(); metin = ""; konusSirala(t); }
-}
 
-async function baslat() {
-  if (!PIN) { $("#pinForm").hidden = false; durum("Önce erişim kodunu gir."); return; }
-  durum("Bağlanıyor…");
-  try {
-    akis = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-    const { token, model, surum, sistem } = await sunucu("token");
-    const ai = new GoogleGenAI({ apiKey: token, httpOptions: { apiVersion: surum || "v1alpha" } });
-    const ayar = {
-      model,
-      config: { responseModalities: [Modality.AUDIO], systemInstruction: sistem, tools: ARACLAR,
-        inputAudioTranscription: {}, outputAudioTranscription: {} },
-      callbacks: {
-        onopen: () => { durum("Dinliyorum. Konuş."); },
-        onmessage: mesaj,
-        onerror: (e) => { yaz("Bağlantı hatası.", "sistem"); },
-        onclose: (e) => { if (oturum && !kapaniyor) { yaz("Bağlantı yenileniyor…", "sistem"); yenidenBaglan(); } },
-      },
-    };
-    oturum = await ai.live.connect(ayar);
-
-    ses = new (window.AudioContext || window.webkitAudioContext)();
-    kaynak = ses.createMediaStreamSource(akis);
-    isleyici = ses.createScriptProcessor(4096, 1, 1);
-    isleyici.onaudioprocess = (e) => {
-      if (!oturum || Date.now() < susturBitis) return;
-      oturum.sendRealtimeInput({ audio: { data: pcm16(e.inputBuffer.getChannelData(0), ses.sampleRate), mimeType: "audio/pcm;rate=16000" } });
-    };
-    kaynak.connect(isleyici); isleyici.connect(ses.destination);
-    $("#dugme").classList.add("acik"); $("#dugme").textContent = "Bitir"; $("#dugme").setAttribute("aria-pressed", "true");
-  } catch (e) {
-    durum("Başlatılamadı: " + (e.message || e));
-    if (/bulunamadi/.test(e.message || "")) { try { localStorage.removeItem("ebo_pin"); } catch {} PIN = ""; $("#pinForm").hidden = false; }
-    durdur(false);
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let tanima = null, dinliyor = false;
+  if (SR) {
+    tanima = new SR();
+    tanima.interimResults = false; tanima.maxAlternatives = 1; tanima.continuous = false;
+    tanima.onresult = (e) => { const t = e.results[0][0].transcript; dinliyor = false; sor(t); };
+    tanima.onerror = (e) => { dinliyor = false; dugmeDurum(""); durum(e.error === "no-speech" || e.error === "aborted" ? "Ses duyulmadı." : "Mikrofon: " + e.error); };
+    tanima.onend = () => { if (dinliyor) { dinliyor = false; if (!mesgul) dugmeDurum(""); } };
+  } else {
+    durum("Bu tarayıcı sesli girişi desteklemiyor; aşağıya yazarak sorabilirsin.");
   }
-}
 
-async function yenidenBaglan() {
-  if (deneme >= 3) { durum("Bağlantı koptu. Tekrar Konuş'a bas."); durdur(false); deneme = 0; return; }
-  deneme++; durdur(false); await new Promise((r) => setTimeout(r, 800)); await baslat();
-}
+  function dinle() {
+    if (!tanima || mesgul || dinliyor) return;
+    tanima.lang = $("#dil").value;
+    try { tanima.start(); dinliyor = true; dugmeDurum("dinliyor"); durum("Dinliyorum…"); } catch (e) { /* zaten acik */ }
+  }
 
-function durdur(mesajVer = true) {
-  kapaniyor = true;
-  const o = oturum; oturum = null;
-  try { o?.close(); } catch {}
-  try { isleyici?.disconnect(); kaynak?.disconnect(); ses?.close(); } catch {}
-  akis?.getTracks().forEach((t) => t.stop());
-  isleyici = kaynak = ses = akis = null;
-  $("#dugme").classList.remove("acik"); $("#dugme").textContent = "Konuş"; $("#dugme").setAttribute("aria-pressed", "false");
-  if (mesajVer) { durum("Bitti."); deneme = 0; }
-  kapaniyor = false;
-}
-
-$("#dugme").addEventListener("click", () => { deneme = 0; return oturum ? durdur() : baslat(); });
+  $("#dugme").addEventListener("click", () => {
+    if (dinliyor) { tanima.stop(); return; }
+    if (!tanima) { $("#yazi").focus(); return; }
+    dinle();
+  });
+  $("#yaziForm").addEventListener("submit", (e) => { e.preventDefault(); const t = $("#yazi").value; $("#yazi").value = ""; sor(t); });
+  document.querySelectorAll(".hizli button").forEach((b) => b.addEventListener("click", () => sor(b.dataset.k)));
+})();
 </script>
 </body>
 </html>
