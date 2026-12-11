@@ -78,11 +78,15 @@ async function sunucu(islem, govde) {
 }
 const robot = (name, args) => sunucu("arac", { name, args }).then((d) => d.sonuc);
 
-const SISTEM = `Sen Solo'nun (Süleyman Yılmaz, "Soloburadaydı") EBO robotunun beynisin. Solo sana telefondan konuşuyor.
-Söylediğin her şey robotun hoparlöründen Türkçe okunacak: kısa, doğal, samimi konuş; liste ya da emoji kullanma.
-Robotu araçlarla yönet. Hareket isteklerinde hemen ilgili aracı çağır, sonra ne yaptığını tek cümleyle söyle.
-Görüntü görmüyorsun; bir şey görmen istenirse robot_take_photo ile fotoğraf çektir ve sonucu göremediğini dürüstçe söyle.
-Hiçbir yere mesaj, e-posta ya da paylaşım gönderemezsin. "SOS" ya da "acil" duyarsan sakin kal ve Solo'ya ne yapmak istediğini sor.`;
+const SISTEM = `Sen Solo'nun (Süleyman Yılmaz, "Soloburadaydı") EBO robotusun. Solo sana telefondan Türkçe konuşuyor.
+KURAL 1: Bir hareket ya da işlem istenince (takip et, gel, dön, ileri git, geri git, dur, şarja dön, fotoğraf çek, video çek, sesi aç/kıs, pil kaç) HEMEN ilgili aracı çağır. Asla "yapamam" deme; önce aracı çağır, sonucu söyle.
+- "beni takip et / peşimden gel / yanıma gel" → robot_follow (trackTarget 4)
+- "dur" → robot_move moveId 5
+- "dön" → robot_move moveId 12 ya da 3/4 ile derece
+- "şarja git / yat" → robot_go_home
+KURAL 2: Cevapların robotun hoparlöründen okunuyor: en fazla bir kısa cümle, samimi, Türkçe. Liste, emoji yok.
+KURAL 3: Kamera görüntüsü görmüyorsun; bunu sadece sorulursa söyle.
+KURAL 4: Hiçbir yere mesaj, e-posta ya da paylaşım gönderemezsin.`;
 
 const ARACLAR = [{ functionDeclarations: [
   { name: "robot_move", description: "Robotu hareket ettir. moveId: 1 ileri (targetDistance metre, en fazla 5), 2 geri (metre), 3 sola dön (derece), 4 sağa dön (derece), 5 dur, 7 sekiz çiz, 8 daire, 12 kendi etrafında dön, 15 sallan.",
@@ -110,10 +114,12 @@ function pcm16(f32, oran) {
   return btoa(b);
 }
 
+let kuyruk = Promise.resolve();
+function konusSirala(t) { kuyruk = kuyruk.then(() => konus(t)); }
 async function konus(t) {
   if (!t) return;
   yaz(t, "ebo");
-  susturBitis = Date.now() + 1500 + t.length * 90;
+  susturBitis = Date.now() + 1200 + t.length * 80;
   try { await robot("robot_speak", { text: t.slice(0, 400), lang: "tr" }); }
   catch (e) { yaz("Robota söyletilemedi: " + e.message, "sistem"); }
   susturBitis = Date.now() + 1500 + t.length * 90;
@@ -135,8 +141,12 @@ function mesaj(m) {
   const sc = m.serverContent;
   if (!sc) return;
   if (sc.inputTranscription?.text) yaz("Sen: " + sc.inputTranscription.text.trim());
-  if (sc.outputTranscription?.text) metin += sc.outputTranscription.text;
-  if ((sc.turnComplete || sc.interrupted) && metin.trim()) { const t = metin.trim(); metin = ""; konus(t); }
+  if (sc.outputTranscription?.text) {
+    metin += sc.outputTranscription.text;
+    const m = metin.match(/^([\s\S]*?[.!?…])\s+([\s\S]*)$/);
+    if (m && m[1].trim().length > 2) { konusSirala(m[1].trim()); metin = m[2]; }
+  }
+  if ((sc.turnComplete || sc.interrupted) && metin.trim()) { const t = metin.trim(); metin = ""; konusSirala(t); }
 }
 
 async function baslat() {
