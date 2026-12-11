@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#101418">
+<title>EBO</title>
+<style>
+  :root { color-scheme: dark; --bg:#101418; --fg:#eef2f4; --soluk:#8b98a1; --vurgu:#f2a33a; --kirmizi:#e5534b; --yesil:#3fb27f; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg);
+    font: 17px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { min-height:100%; display:flex; flex-direction:column; gap:18px;
+    padding: max(20px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom)); }
+  h1 { margin:0; font-size:22px; letter-spacing:.01em; }
+  #durum { color:var(--soluk); min-height:1.45em; }
+  #dugme { margin:auto; width:min(62vw,260px); aspect-ratio:1; border-radius:50%; border:0;
+    background:var(--vurgu); color:#101418; font-size:22px; font-weight:700;
+    box-shadow: 0 10px 30px rgba(242,163,58,.25); touch-action:manipulation; cursor:pointer;
+    transition: transform .15s ease-out, background-color .2s ease-out; }
+  #dugme:active { transform: scale(.97); }
+  #dugme.acik { background:var(--kirmizi); color:#fff; box-shadow:0 10px 30px rgba(229,83,75,.3); }
+  #dugme:focus-visible { outline:3px solid #fff; outline-offset:4px; }
+  #kayit { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px;
+    max-height:34vh; overflow:auto; overscroll-behavior:contain; }
+  #kayit li { padding:8px 12px; border-radius:12px; background:#1a2027; overflow-wrap:anywhere; }
+  #kayit li.ebo { background:#24303a; }
+  #kayit li.sistem { background:transparent; color:var(--soluk); font-size:14px; padding:2px 4px; }
+  form { display:flex; gap:8px; }
+  input { flex:1; min-width:0; padding:12px; border-radius:10px; border:1px solid #33404a; background:#161c22; color:var(--fg); font-size:16px; }
+  form button { padding:12px 16px; border-radius:10px; border:0; background:var(--vurgu); color:#101418; font-weight:700; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  @media (prefers-reduced-motion: reduce) { #dugme { transition:none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>EBO · Gemini</h1>
+  <p id="durum" aria-live="polite">Hazır.</p>
+
+  <form id="pinForm" hidden>
+    <label for="pin" class="sr">Erişim kodu</label>
+    <input id="pin" name="pin" type="password" autocomplete="off" spellcheck="false" placeholder="Erişim kodu…">
+    <button type="submit">Kaydet</button>
+  </form>
+
+  <button id="dugme" type="button" aria-pressed="false">Konuş</button>
+  <ul id="kayit" aria-live="polite"></ul>
+</main>
+
+<script type="module">
+import { GoogleGenAI, Modality } from "https://cdn.jsdelivr.net/npm/@google/genai@latest/+esm";
+
+const SUNUCU = "https://oibedwcwhmwezyazezqo.supabase.co/functions/v1/ebo-gemini/";
+const $ = (s) => document.querySelector(s);
+const durum = (t) => { $("#durum").textContent = t; };
+const yaz = (t, sinif = "") => {
+  const li = document.createElement("li"); li.textContent = t; if (sinif) li.className = sinif;
+  $("#kayit").append(li); li.scrollIntoView({ block: "end" });
+};
+
+let PIN = "";
+try { PIN = localStorage.getItem("ebo_pin") || ""; } catch {}
+if (!PIN) $("#pinForm").hidden = false;
+$("#pinForm").addEventListener("submit", (e) => {
+  e.preventDefault(); PIN = $("#pin").value.trim();
+  try { localStorage.setItem("ebo_pin", PIN); } catch {}
+  $("#pinForm").hidden = true; durum("Kod kaydedildi. Konuş'a bas.");
+});
+
+async function sunucu(islem, govde) {
+  const r = await fetch(SUNUCU + encodeURIComponent(PIN) + "/" + islem, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(govde || {}) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.hata || ("HTTP " + r.status));
+  return d;
+}
+const robot = (name, args) => sunucu("arac", { name, args }).then((d) => d.sonuc);
+
+const SISTEM = `Sen Solo'nun (Süleyman Yılmaz, "Soloburadaydı") EBO robotunun beynisin. Solo sana telefondan konuşuyor.
+Söylediğin her şey robotun hoparlöründen Türkçe okunacak: kısa, doğal, samimi konuş; liste ya da emoji kullanma.
+Robotu araçlarla yönet. Hareket isteklerinde hemen ilgili aracı çağır, sonra ne yaptığını tek cümleyle söyle.
+Görüntü görmüyorsun; bir şey görmen istenirse robot_take_photo ile fotoğraf çektir ve sonucu göremediğini dürüstçe söyle.
+Hiçbir yere mesaj, e-posta ya da paylaşım gönderemezsin. "SOS" ya da "acil" duyarsan sakin kal ve Solo'ya ne yapmak istediğini sor.`;
+
+const ARACLAR = [{ functionDeclarations: [
+  { name: "robot_move", description: "Robotu hareket ettir. moveId: 1 ileri (targetDistance metre, en fazla 5), 2 geri (metre), 3 sola dön (derece), 4 sağa dön (derece), 5 dur, 7 sekiz çiz, 8 daire, 12 kendi etrafında dön, 15 sallan.",
+    parameters: { type: "OBJECT", properties: { moveId: { type: "INTEGER" }, targetDistance: { type: "NUMBER" } }, required: ["moveId"] } },
+  { name: "robot_follow", description: "Kişiyi (trackTarget 4) ya da evcil hayvanı (3) takip etmeye başla.",
+    parameters: { type: "OBJECT", properties: { trackTarget: { type: "INTEGER" } } } },
+  { name: "robot_go_home", description: "Şarj istasyonuna dön. startUp false ise dönüşü iptal eder.",
+    parameters: { type: "OBJECT", properties: { startUp: { type: "BOOLEAN" } } } },
+  { name: "robot_take_photo", description: "Robotun kamerasıyla fotoğraf çek (uygulamaya kaydedilir).", parameters: { type: "OBJECT", properties: {} } },
+  { name: "robot_record_video", description: "Robotla kısa video kaydet.", parameters: { type: "OBJECT", properties: { seconds: { type: "INTEGER" } } } },
+  { name: "robot_set_volume", description: "Hoparlör sesini ayarla. action: up, down ya da set; set için level 0-100.",
+    parameters: { type: "OBJECT", properties: { action: { type: "STRING" }, level: { type: "INTEGER" } } } },
+  { name: "robot_status", description: "Pil, şarj, görev ve algılanan kişi sayısı.", parameters: { type: "OBJECT", properties: {} } },
+  { name: "robot_stop_patrol", description: "Devriye ya da navigasyonu hemen durdur.", parameters: { type: "OBJECT", properties: {} } },
+]}];
+
+let oturum = null, ses = null, kaynak = null, isleyici = null, akis = null;
+let susturBitis = 0, metin = "";
+
+function pcm16(f32, oran) {
+  const adim = oran / 16000, n = Math.floor(f32.length / adim), out = new Int16Array(n);
+  for (let i = 0; i < n; i++) { const s = Math.max(-1, Math.min(1, f32[Math.floor(i * adim)])); out[i] = s < 0 ? s * 0x8000 : s * 0x7fff; }
+  let b = ""; const u8 = new Uint8Array(out.buffer);
+  for (let i = 0; i < u8.length; i += 0x8000) b += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(b);
+}
+
+async function konus(t) {
+  if (!t) return;
+  yaz(t, "ebo");
+  susturBitis = Date.now() + 1500 + t.length * 90;
+  try { await robot("robot_speak", { text: t.slice(0, 400), lang: "tr" }); }
+  catch (e) { yaz("Robota söyletilemedi: " + e.message, "sistem"); }
+  susturBitis = Date.now() + 1500 + t.length * 90;
+}
+
+async function aracCagri(calls) {
+  const yanitlar = [];
+  for (const c of calls) {
+    let sonuc;
+    try { sonuc = await robot(c.name, c.args || {}); yaz("→ " + c.name, "sistem"); }
+    catch (e) { sonuc = "HATA: " + e.message; }
+    yanitlar.push({ id: c.id, name: c.name, response: { result: String(sonuc).slice(0, 500) } });
+  }
+  oturum?.sendToolResponse({ functionResponses: yanitlar });
+}
+
+function mesaj(m) {
+  if (m.toolCall?.functionCalls?.length) aracCagri(m.toolCall.functionCalls);
+  const sc = m.serverContent;
+  if (!sc) return;
+  if (sc.inputTranscription?.text) yaz("Sen: " + sc.inputTranscription.text.trim());
+  if (sc.outputTranscription?.text) metin += sc.outputTranscription.text;
+  if ((sc.turnComplete || sc.interrupted) && metin.trim()) { const t = metin.trim(); metin = ""; konus(t); }
+}
+
+async function baslat() {
+  if (!PIN) { $("#pinForm").hidden = false; durum("Önce erişim kodunu gir."); return; }
+  durum("Bağlanıyor…");
+  try {
+    akis = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    const { token, model } = await sunucu("token");
+    let ai = new GoogleGenAI({ apiKey: token, httpOptions: { apiVersion: "v1alpha" } });
+    const ayar = {
+      model,
+      config: { responseModalities: [Modality.AUDIO], systemInstruction: SISTEM, tools: ARACLAR,
+        inputAudioTranscription: {}, outputAudioTranscription: {} },
+      callbacks: {
+        onopen: () => durum("Dinliyorum. Konuş."),
+        onmessage: mesaj,
+        onerror: (e) => { yaz("Bağlantı hatası.", "sistem"); },
+        onclose: (e) => { if (oturum) { durum("Bağlantı kapandı" + (e?.reason ? ": " + e.reason : "") + "."); durdur(); } },
+      },
+    };
+    oturum = await ai.live.connect(ayar);
+
+    ses = new (window.AudioContext || window.webkitAudioContext)();
+    kaynak = ses.createMediaStreamSource(akis);
+    isleyici = ses.createScriptProcessor(4096, 1, 1);
+    isleyici.onaudioprocess = (e) => {
+      if (!oturum || Date.now() < susturBitis) return;
+      oturum.sendRealtimeInput({ audio: { data: pcm16(e.inputBuffer.getChannelData(0), ses.sampleRate), mimeType: "audio/pcm;rate=16000" } });
+    };
+    kaynak.connect(isleyici); isleyici.connect(ses.destination);
+    $("#dugme").classList.add("acik"); $("#dugme").textContent = "Bitir"; $("#dugme").setAttribute("aria-pressed", "true");
+  } catch (e) {
+    durum("Başlatılamadı: " + (e.message || e));
+    if (/bulunamadi/.test(e.message || "")) { try { localStorage.removeItem("ebo_pin"); } catch {} PIN = ""; $("#pinForm").hidden = false; }
+    durdur(false);
+  }
+}
+
+function durdur(mesajVer = true) {
+  const o = oturum; oturum = null;
+  try { o?.close(); } catch {}
+  try { isleyici?.disconnect(); kaynak?.disconnect(); ses?.close(); } catch {}
+  akis?.getTracks().forEach((t) => t.stop());
+  isleyici = kaynak = ses = akis = null;
+  $("#dugme").classList.remove("acik"); $("#dugme").textContent = "Konuş"; $("#dugme").setAttribute("aria-pressed", "false");
+  if (mesajVer) durum("Bitti.");
+}
+
+$("#dugme").addEventListener("click", () => (oturum ? durdur() : baslat()));
+</script>
+</body>
+</html>
