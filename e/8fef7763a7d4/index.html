@@ -78,32 +78,26 @@ async function sunucu(islem, govde) {
 }
 const robot = (name, args) => sunucu("arac", { name, args }).then((d) => d.sonuc);
 
-const SISTEM = `Sen Solo'nun (Süleyman Yılmaz, "Soloburadaydı") EBO robotusun. Solo sana telefondan Türkçe konuşuyor.
-KURAL 1: Bir hareket ya da işlem istenince (takip et, gel, dön, ileri git, geri git, dur, şarja dön, fotoğraf çek, video çek, sesi aç/kıs, pil kaç) HEMEN ilgili aracı çağır. Asla "yapamam" deme; önce aracı çağır, sonucu söyle.
-- "beni takip et / peşimden gel / yanıma gel" → robot_follow (trackTarget 4)
-- "dur" → robot_move moveId 5
-- "dön" → robot_move moveId 12 ya da 3/4 ile derece
-- "şarja git / yat" → robot_go_home
-KURAL 2: Cevapların robotun hoparlöründen okunuyor: en fazla bir kısa cümle, samimi, Türkçe. Liste, emoji yok.
-KURAL 3: Kamera görüntüsü görmüyorsun; bunu sadece sorulursa söyle.
-KURAL 4: Hiçbir yere mesaj, e-posta ya da paylaşım gönderemezsin.`;
+// Kisilik, hafiza ve kurallar sunucudan gelir (bu herkese acik sayfada kisisel bilgi tutulmaz).
 
-const ARACLAR = [{ functionDeclarations: [
-  { name: "robot_move", description: "Robotu hareket ettir. moveId: 1 ileri (targetDistance metre, en fazla 5), 2 geri (metre), 3 sola dön (derece), 4 sağa dön (derece), 5 dur, 7 sekiz çiz, 8 daire, 12 kendi etrafında dön, 15 sallan.",
-    parameters: { type: "OBJECT", properties: { moveId: { type: "INTEGER" }, targetDistance: { type: "NUMBER" } }, required: ["moveId"] } },
-  { name: "robot_follow", description: "Kişiyi (trackTarget 4) ya da evcil hayvanı (3) takip etmeye başla.",
-    parameters: { type: "OBJECT", properties: { trackTarget: { type: "INTEGER" } } } },
-  { name: "robot_go_home", description: "Şarj istasyonuna dön. startUp false ise dönüşü iptal eder.",
-    parameters: { type: "OBJECT", properties: { startUp: { type: "BOOLEAN" } } } },
+const ARACLAR = [{ googleSearch: {} }, { functionDeclarations: [
+  { name: "robot_move", description: "Robotu hareket ettir. moveId: 1 ileri (targetDistance metre, en fazla 5), 2 geri (metre), 3 sola dön (derece), 4 sağa dön (derece), 5 dur, 7 sekiz çiz, 8 daire, 10 yılan gibi dolaş, 11 zikzak, 12 kendi etrafında dön, 14 serbest dolaş, 15 sallan.",
+    parameters: { type: "OBJECT", properties: { moveId: { type: "INTEGER" }, targetDistance: { type: "NUMBER" }, playTime: { type: "INTEGER" } }, required: ["moveId"] } },
+  { name: "robot_follow", description: "Kişiyi (trackTarget 4) ya da evcil hayvanı (3) takip et. mode 0 takip, 1 kadrajda kilitle.",
+    parameters: { type: "OBJECT", properties: { trackTarget: { type: "INTEGER" }, mode: { type: "INTEGER" } } } },
+  { name: "robot_go_home", description: "Şarj istasyonuna dön. startUp false ise dönüşü iptal eder.", parameters: { type: "OBJECT", properties: { startUp: { type: "BOOLEAN" } } } },
   { name: "robot_take_photo", description: "Robotun kamerasıyla fotoğraf çek (uygulamaya kaydedilir).", parameters: { type: "OBJECT", properties: {} } },
   { name: "robot_record_video", description: "Robotla kısa video kaydet.", parameters: { type: "OBJECT", properties: { seconds: { type: "INTEGER" } } } },
-  { name: "robot_set_volume", description: "Hoparlör sesini ayarla. action: up, down ya da set; set için level 0-100.",
-    parameters: { type: "OBJECT", properties: { action: { type: "STRING" }, level: { type: "INTEGER" } } } },
-  { name: "robot_status", description: "Pil, şarj, görev ve algılanan kişi sayısı.", parameters: { type: "OBJECT", properties: {} } },
+  { name: "robot_set_volume", description: "Hoparlör sesi. action: up, down ya da set; set için level 0-100.", parameters: { type: "OBJECT", properties: { action: { type: "STRING" }, level: { type: "INTEGER" } } } },
+  { name: "robot_status", description: "Pil, şarj, görev, algılanan kişi ve hayvan sayısı.", parameters: { type: "OBJECT", properties: {} } },
   { name: "robot_stop_patrol", description: "Devriye ya da navigasyonu hemen durdur.", parameters: { type: "OBJECT", properties: {} } },
+  { name: "robot_list_locations", description: "Haritadaki oda ve noktaların listesi.", parameters: { type: "OBJECT", properties: {} } },
+  { name: "robot_navigate", description: "Haritadaki bir odaya git (önce robot_list_locations).", parameters: { type: "OBJECT", properties: { locationName: { type: "STRING" } }, required: ["locationName"] } },
+  { name: "hafiza_yaz", description: "Solo 'bunu hatırla' deyince kısa bir not kaydet.", parameters: { type: "OBJECT", properties: { metin: { type: "STRING" } }, required: ["metin"] } },
+  { name: "hafiza_oku", description: "Kayıtlı hafıza notlarını getir.", parameters: { type: "OBJECT", properties: {} } },
 ]}];
 
-let oturum = null, ses = null, kaynak = null, isleyici = null, akis = null;
+let oturum = null, ses = null, kaynak = null, isleyici = null, akis = null, kapaniyor = false, deneme = 0;
 let susturBitis = 0, metin = "";
 
 function pcm16(f32, oran) {
@@ -114,13 +108,22 @@ function pcm16(f32, oran) {
   return btoa(b);
 }
 
+function dil(t) {
+  if (/[\u0600-\u06FF]/.test(t)) return "ar";
+  if (/[ğüşıöçĞÜŞİÖÇ]/.test(t) || /\b(ve|bir|bu|ne|için|değil|evet|hayır|tamam|şimdi)\b/i.test(t)) return "tr";
+  if (/[àâæçéèêëîïôœùûÿ]/i.test(t) || /\b(je|tu|vous|est|les|bonjour|merci|oui)\b/i.test(t)) return "fr";
+  if (/[ñ¿¡]/.test(t) || /\b(hola|gracias|usted)\b/i.test(t)) return "es";
+  if (/[äöüß]/i.test(t)) return "de";
+  if (/^[\x00-\x7F]+$/.test(t)) return "en";
+  return "tr";
+}
 let kuyruk = Promise.resolve();
 function konusSirala(t) { kuyruk = kuyruk.then(() => konus(t)); }
 async function konus(t) {
   if (!t) return;
   yaz(t, "ebo");
   susturBitis = Date.now() + 1200 + t.length * 80;
-  try { await robot("robot_speak", { text: t.slice(0, 400), lang: "tr" }); }
+  try { await robot("robot_speak", { text: t.slice(0, 400), lang: dil(t) }); }
   catch (e) { yaz("Robota söyletilemedi: " + e.message, "sistem"); }
   susturBitis = Date.now() + 1500 + t.length * 90;
 }
@@ -154,17 +157,17 @@ async function baslat() {
   durum("Bağlanıyor…");
   try {
     akis = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-    const { token, model, surum } = await sunucu("token");
+    const { token, model, surum, sistem } = await sunucu("token");
     const ai = new GoogleGenAI({ apiKey: token, httpOptions: { apiVersion: surum || "v1alpha" } });
     const ayar = {
       model,
-      config: { responseModalities: [Modality.AUDIO], systemInstruction: SISTEM, tools: ARACLAR,
+      config: { responseModalities: [Modality.AUDIO], systemInstruction: sistem, tools: ARACLAR,
         inputAudioTranscription: {}, outputAudioTranscription: {} },
       callbacks: {
-        onopen: () => durum("Dinliyorum. Konuş."),
+        onopen: () => { durum("Dinliyorum. Konuş."); },
         onmessage: mesaj,
         onerror: (e) => { yaz("Bağlantı hatası.", "sistem"); },
-        onclose: (e) => { if (oturum) { durum("Bağlantı kapandı" + (e?.reason ? ": " + e.reason : "") + "."); durdur(); } },
+        onclose: (e) => { if (oturum && !kapaniyor) { yaz("Bağlantı yenileniyor…", "sistem"); yenidenBaglan(); } },
       },
     };
     oturum = await ai.live.connect(ayar);
@@ -185,17 +188,24 @@ async function baslat() {
   }
 }
 
+async function yenidenBaglan() {
+  if (deneme >= 3) { durum("Bağlantı koptu. Tekrar Konuş'a bas."); durdur(false); deneme = 0; return; }
+  deneme++; durdur(false); await new Promise((r) => setTimeout(r, 800)); await baslat();
+}
+
 function durdur(mesajVer = true) {
+  kapaniyor = true;
   const o = oturum; oturum = null;
   try { o?.close(); } catch {}
   try { isleyici?.disconnect(); kaynak?.disconnect(); ses?.close(); } catch {}
   akis?.getTracks().forEach((t) => t.stop());
   isleyici = kaynak = ses = akis = null;
   $("#dugme").classList.remove("acik"); $("#dugme").textContent = "Konuş"; $("#dugme").setAttribute("aria-pressed", "false");
-  if (mesajVer) durum("Bitti.");
+  if (mesajVer) { durum("Bitti."); deneme = 0; }
+  kapaniyor = false;
 }
 
-$("#dugme").addEventListener("click", () => (oturum ? durdur() : baslat()));
+$("#dugme").addEventListener("click", () => { deneme = 0; return oturum ? durdur() : baslat(); });
 </script>
 </body>
 </html>
